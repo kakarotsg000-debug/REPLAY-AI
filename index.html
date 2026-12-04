@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#02060d">
+    <meta name="description" content="REPLAY AI personal assistant">
+    <link rel="manifest" href="./manifest.json">
+
+    <title>REPLAY AI // Personal Tactical Assistant v1.0</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Orbitron & Rajdhani for JARVIS HUD look, Inter for clean readability -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for crisp vector icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Marked.js for clean markdown rendering in chat -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        hud: ['Orbitron', 'sans-serif'],
+                        tech: ['Rajdhani', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        hud: {
+                            bg: '#02060d',
+                            panel: '#061121',
+                            border: '#0e3a5c',
+                            cyan: '#00f0ff',
+                            blue: '#0077ff',
+                            amber: '#ffaa00',
+                            danger: '#ff2a5f'
+                        }
+                    },
+                    animation: {
+                        'spin-slow': 'spin 18s linear infinite',
+                        'spin-reverse': 'spin 12s linear infinite reverse',
+                        'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        pulseGlow: {
+                            '0%, 100%': { opacity: 0.7, transform: 'scale(1)' },
+                            '50%': { opacity: 1, transform: 'scale(1.04)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom HUD Styling & Scrollbars */
+        body {
+            background-color: #02060d;
+            background-image: 
+                radial-gradient(circle at 50% 35%, rgba(0, 119, 255, 0.14) 0%, rgba(2, 6, 13, 0.95) 65%),
+                linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 24px 24px, 24px 24px;
+            color: #e2f1ff;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Arc Reactor Core Animations */
+        .arc-core-glow {
+            box-shadow: 0 0 35px rgba(0, 240, 255, 0.45), inset 0 0 25px rgba(0, 240, 255, 0.6);
+            transition: all 0.3s ease;
+        }
+        .arc-core-listening {
+            box-shadow: 0 0 55px rgba(0, 240, 255, 0.9), inset 0 0 35px rgba(255, 255, 255, 0.85) !important;
+            border-color: #ffffff !important;
+        }
+        .arc-core-speaking {
+            box-shadow: 0 0 50px rgba(0, 136, 255, 0.85), inset 0 0 30px rgba(0, 240, 255, 0.9) !important;
+        }
+        .arc-core-thinking {
+            box-shadow: 0 0 45px rgba(255, 170, 0, 0.75), inset 0 0 25px rgba(255, 170, 0, 0.65) !important;
+            border-color: #ffaa00 !important;
+        }
+
+        /* HUD Glass Panels */
+        .hud-card {
+            background: rgba(6, 17, 33, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 240, 255, 0.22);
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(2, 6, 13, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 240, 255, 0.35);
+            border-radius: 4px;
+        }
+
+        /* Markdown formatting inside chat */
+        .prose-hud p { margin-bottom: 0.5rem; }
+        .prose-hud p:last-child { margin-bottom: 0; }
+        .prose-hud ul { list-style-type: disc; padding-left: 1.25rem; margin-bottom: 0.5rem; }
+        .prose-hud ol { list-style-type: decimal; padding-left: 1.25rem; margin-bottom: 0.5rem; }
+        .prose-hud strong { color: #00f0ff; font-weight: 600; }
+        .prose-hud a { color: #38bdf8; text-decoration: underline; }
+        .prose-hud code { background: rgba(0, 240, 255, 0.12); padding: 0.1rem 0.3rem; border-radius: 0.25rem; font-family: monospace; font-size: 0.85em; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between font-sans select-none">
+
+    <!-- TOP TELEMETRY STATUS BAR -->
+    <header class="sticky top-0 z-30 hud-card border-t-0 border-x-0 px-3 py-2.5 flex items-center justify-between">
+        <div class="flex items-center space-x-2.5">
+            <div class="w-8 h-8 rounded-full border border-hud-cyan/60 flex items-center justify-center bg-hud-cyan/10 relative">
+                <div class="w-3 h-3 rounded-full bg-hud-cyan animate-ping absolute opacity-60"></div>
+                <div class="w-2.5 h-2.5 rounded-full bg-hud-cyan"></div>
+            </div>
+            <div>
+                <div class="flex items-center space-x-1.5">
+                    <h1 class="font-hud text-base font-bold tracking-wider text-white">REPLAY <span class="text-hud-cyan text-xs">v1.0</span></h1>
+                </div>
+                <p id="system-status-text" class="font-tech text-[11px] uppercase tracking-widest text-hud-cyan/80 leading-none">CORE ONLINE // STANDBY</p>
+            </div>
+        </div>
+
+        <!-- Telemetry Indicators -->
+        <div class="flex items-center space-x-2 text-xs font-tech">
+            <!-- Network Status -->
+            <div id="net-badge" class="px-2 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 flex items-center space-x-1" title="Internet Connectivity">
+                <i class="fa-solid fa-wifi text-[10px]"></i>
+                <span id="net-text" class="font-semibold tracking-wider">NET</span>
+            </div>
+            <!-- Memory Count Badge -->
+            <button onclick="switchTab('memory')" class="px-2 py-1 rounded-full bg-hud-cyan/10 border border-hud-cyan/30 text-hud-cyan flex items-center space-x-1 active:scale-95 transition">
+                <i class="fa-solid fa-microchip text-[10px]"></i>
+                <span id="mem-count-badge" class="font-semibold">0 MEM</span>
+            </button>
+            <!-- Language Quick Toggle -->
+            <button onclick="toggleLanguage()" id="lang-toggle-btn" class="px-2.5 py-1 rounded-full bg-hud-blue/20 border border-hud-blue/50 text-white font-bold tracking-wider active:scale-95 transition">
+                EN / HI
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT VIEWPORT -->
+    <main class="flex-1 flex flex-col max-w-2xl w-full mx-auto px-3 pt-2 pb-24 overflow-y-auto">
+
+        <!-- VIEW 1: TACTICAL CORE & COMMS (HOME) -->
+        <section id="view-core" class="flex-1 flex flex-col justify-between space-y-3">
+            
+            <!-- Animated Arc Reactor Core & Waveform Visualizer -->
+            <div class="relative flex flex-col items-center justify-center py-3 my-1">
+                <!-- Background Radial Rings -->
+                <div class="relative w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center">
+                    <!-- Outer Dashed SVG Ring -->
+                    <svg class="absolute inset-0 w-full h-full animate-spin-slow opacity-55" viewBox="0 0 200 200">
+                        <circle cx="100" cy="100" r="94" fill="none" stroke="#00f0ff" stroke-width="1.2" stroke-dasharray="10 6 2 6"/>
+                        <circle cx="100" cy="100" r="84" fill="none" stroke="#0077ff" stroke-width="2" stroke-dasharray="40 20"/>
+                    </svg>
+                    <!-- Counter-Rotating Inner Ring -->
+                    <svg class="absolute inset-3 w-[calc(100%-24px)] h-[calc(100%-24px)] animate-spin-reverse opacity-70" viewBox="0 0 200 200">
+                        <circle cx="100" cy="100" r="88" fill="none" stroke="#00f0ff" stroke-width="1.5" stroke-dasharray="4 8"/>
+                        <path d="M 100 6 A 94 94 0 0 1 194 100" fill="none" stroke="#00f0ff" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M 100 194 A 94 94 0 0 1 6 100" fill="none" stroke="#0077ff" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+
+                    <!-- Interactive Center Core Button -->
+                    <button id="core-trigger-btn" onclick="toggleVoiceRecognition()" aria-label="Activate REPLAY Voice"
+                        class="relative z-10 w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-b from-[#071e38] to-[#020a14] border-2 border-hud-cyan arc-core-glow flex flex-col items-center justify-center active:scale-95 transition-transform cursor-pointer">
+                        
+                        <!-- Live Audio Waveform Canvas -->
+                        <canvas id="waveform-canvas" class="w-24 h-12 rounded-full pointer-events-none"></canvas>
+                        
+                        <span id="core-state-label" class="font-hud text-[10px] tracking-widest text-hud-cyan mt-1 font-bold">TAP TO SPEAK</span>
+                    </button>
+                </div>
+
+                <!-- Wake-Word & Active Speech Subtitle Banner -->
+                <div class="w-full mt-2 px-3 py-2 rounded-xl hud-card flex items-center justify-between text-xs">
+                    <div class="flex items-center space-x-2 truncate pr-2">
+                        <span id="wake-indicator-dot" class="w-2 h-2 rounded-full bg-slate-500 flex-shrink-0"></span>
+                        <span id="live-transcript-preview" class="font-tech text-sm text-cyan-100/90 truncate">
+                            Say "Hey REPLAY" or tap the core to speak...
+                        </span>
+                    </div>
+                    <button id="wake-toggle-pill" onclick="toggleWakeWordMode()" class="flex-shrink-0 px-2.5 py-1 rounded-lg bg-hud-cyan/10 border border-hud-cyan/30 text-hud-cyan font-tech font-bold uppercase tracking-wider text-[11px] active:scale-95">
+                        Wake: OFF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live Conversation Stream -->
+            <div class="flex-1 flex flex-col hud-card rounded-2xl overflow-hidden min-h-[230px] max-h-[42vh]">
+                <div class="px-3.5 py-2 border-b border-hud-cyan/15 flex items-center justify-between bg-black/30">
+                    <span class="font-hud text-[11px] tracking-widest text-hud-cyan/90 flex items-center gap-1.5">
+                        <i class="fa-solid fa-terminal text-[10px]"></i> NEURAL DIALOGUE LOG
+                    </span>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="stopSpeaking()" id="mute-speech-btn" class="text-[11px] font-tech px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 hidden">
+                            <i class="fa-solid fa-volume-xmark mr-1"></i>MUTE
+                        </button>
+                        <button onclick="clearChatHistory()" class="text-[11px] font-tech text-slate-400 hover:text-hud-danger transition px-1.5 py-0.5" title="Clear Chat">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Messages Container -->
+                <div id="chat-messages" class="flex-1 overflow-y-auto p-3 space-y-3 text-sm scroll-smooth">
+                    <!-- Initial Greeting injected via JS -->
+                </div>
+
+                <!-- Quick Command Chips -->
+                <div class="px-2.5 py-1.5 bg-black/40 border-t border-hud-cyan/10 flex items-center space-x-1.5 overflow-x-auto no-scrollbar">
+                    <button onclick="quickPrompt('What is the latest news in India today?')" class="flex-shrink-0 px-2.5 py-1 rounded-full bg-hud-blue/15 border border-hud-cyan/25 text-[11px] font-tech text-cyan-200 hover:bg-hud-cyan/20">
+                        <i class="fa-solid fa-globe mr-1 text-hud-cyan"></i>Live Web News
+                    </button>
+                    <button onclick="quickPrompt('Explain quantum computing simply in Hindi and English.')" class="flex-shrink-0 px-2.5 py-1 rounded-full bg-hud-blue/15 border border-hud-cyan/25 text-[11px] font-tech text-cyan-200 hover:bg-hud-cyan/20">
+                        <i class="fa-solid fa-atom mr-1 text-hud-cyan"></i>Bilingual Explain
+                    </button>
+                    <button onclick="quickPrompt('Remember that my preferred wake-up briefing time is 7:30 AM.')" class="flex-shrink-0 px-2.5 py-1 rounded-full bg-hud-blue/15 border border-hud-cyan/25 text-[11px] font-tech text-cyan-200 hover:bg-hud-cyan/20">
+                        <i class="fa-solid fa-bookmark mr-1 text-hud-cyan"></i>Save Preference
+                    </button>
+                </div>
+
+                <!-- Text Input Bar -->
+                <form onsubmit="handleTextSubmit(event)" class="p-2 bg-[#030b17] border-t border-hud-cyan/20 flex items-center space-x-2">
+                    <input id="chat-input" type="text" autocomplete="off" placeholder="Command REPLAY (English or हिंदी)..."
+                        class="flex-1 bg-black/50 border border-hud-cyan/30 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-hud-cyan transition">
+                    <button type="submit" id="send-btn" class="w-11 h-11 rounded-xl bg-gradient-to-tr from-hud-blue to-hud-cyan text-slate-950 font-bold flex items-center justify-center shadow-lg shadow-hud-cyan/20 active:scale-95 transition">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- VIEW 2: ANDROID CONTROL & AUTOMATION DECK -->
+        <section id="view-android" class="hidden space-y-4 pb-4">
+            <div class="hud-card rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="font-hud text-sm font-bold text-hud-cyan tracking-wider"><i class="fa-brands fa-android mr-2"></i>ANDROID TACTICAL BRIDGE</h2>
+                    <span class="text-[10px] font-tech px-2 py-0.5 rounded bg-hud-cyan/15 text-hud-cyan border border-hud-cyan/30">INTENT PROTOCOL</span>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed mb-3">
+                    Execute real Android Intent URIs directly from your phone browser, or configure automated daily briefings. Sensitive actions always require your explicit confirmation.
+                </p>
+
+                <!-- Direct Android App & System Launchers -->
+                <h3 class="font-tech text-xs uppercase tracking-widest text-cyan-300/80 mb-2">Authorized Quick Actions</h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    <button onclick="confirmAndroidAction('Open YouTube App', 'intent://www.youtube.com/#Intent;package=com.google.android.youtube;scheme=https;end', 'https://www.youtube.com')"
+                        class="p-3 rounded-xl bg-black/40 border border-hud-cyan/25 hover:border-hud-cyan flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition">
+                        <i class="fa-brands fa-youtube text-red-500 text-xl"></i>
+                        <span class="font-tech text-xs font-semibold text-white">Launch YouTube</span>
+                    </button>
+
+                    <button onclick="confirmAndroidAction('Open Google Maps', 'intent://maps.google.com/#Intent;package=com.google.android.apps.maps;scheme=https;end', 'https://maps.google.com')"
+                        class="p-3 rounded-xl bg-black/40 border border-hud-cyan/25 hover:border-hud-cyan flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-location-dot text-emerald-400 text-xl"></i>
+                        <span class="font-tech text-xs font-semibold text-white">Navigation / Maps</span>
+                    </button>
+
+                    <button onclick="confirmAndroidAction('Open WhatsApp', 'intent://send/#Intent;package=com.whatsapp;scheme=whatsapp;end', 'https://web.whatsapp.com')"
+                        class="p-3 rounded-xl bg-black/40 border border-hud-cyan/25 hover:border-hud-cyan flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition">
+                        <i class="fa-brands fa-whatsapp text-green-400 text-xl"></i>
+                        <span class="font-tech text-xs font-semibold text-white">Open WhatsApp</span>
+                    </button>
+
+                    <button onclick="confirmAndroidAction('Open Phone Dialer', 'tel:', 'tel:')"
+                        class="p-3 rounded-xl bg-black/40 border border-hud-cyan/25 hover:border-hud-cyan flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-phone text-hud-cyan text-xl"></i>
+                        <span class="font-tech text-xs font-semibold text-white">Phone Dialer</span>
+                    </button>
+
+                    <button onclick="confirmAndroidAction('Compose SMS Message', 'sms:', 'sms:')"
+                        class="p-3 rounded-xl bg-black/40 border border-hud-cyan/25 hover:border-hud-cyan flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-comment-sms text-amber-400 text-xl"></i>
+                        <span class="font-tech text-xs font-semibold text-white">Send SMS</span>
+                    </button>
+
+                    <button onclick="confirmAndroidAction('Open Android System Settings', 'intent://#Intent;action=android.settings.SETTINGS;end', null)"
+                        class="p-3 rounded-xl bg-black/40 border border-hud-cyan/25 hover:border-hud-cyan flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-sliders text-purple-400 text-xl"></i>
+                        <span class="font-tech text-xs font-semibold text-white">Device Settings</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Functional Local Reminder & Automation Scheduler -->
+            <div class="hud-card rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-hud text-xs font-bold text-hud-cyan tracking-wider"><i class="fa-solid fa-clock mr-1.5"></i>AUTOMATION & REMINDERS</h3>
+                    <span class="text-[11px] font-tech text-emerald-400">ACTIVE IN SESSION</span>
+                </div>
+
+                <form onsubmit="addReminder(event)" class="flex flex-col sm:flex-row gap-2">
+                    <input id="reminder-text" type="text" required placeholder="Reminder task (e.g., Drink water, Study AI)..."
+                        class="flex-1 bg-black/50 border border-hud-cyan/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-hud-cyan">
+                    <div class="flex gap-2">
+                        <input id="reminder-time" type="time" required
+                            class="bg-black/50 border border-hud-cyan/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-hud-cyan">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-hud-cyan text-slate-950 font-tech font-bold text-xs uppercase tracking-wider active:scale-95">
+                            Set
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Active Reminders List -->
+                <div id="reminders-list" class="space-y-2 max-h-40 overflow-y-auto">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Tactical Routines -->
+                <div class="pt-2 border-t border-hud-cyan/15 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button onclick="runMorningBriefing()" class="p-3 rounded-xl bg-gradient-to-r from-hud-blue/25 to-hud-cyan/15 border border-hud-cyan/40 text-left flex items-center justify-between active:scale-98 transition">
+                        <div>
+                            <div class="font-hud text-xs font-bold text-white">Tactical Briefing</div>
+                            <div class="text-[11px] text-cyan-200/80">Time, Weather & Live Headlines</div>
+                        </div>
+                        <i class="fa-solid fa-play text-hud-cyan"></i>
+                    </button>
+
+                    <button onclick="exportSessionBackup()" class="p-3 rounded-xl bg-black/40 border border-hud-cyan/30 text-left flex items-center justify-between active:scale-98 transition">
+                        <div>
+                            <div class="font-hud text-xs font-bold text-white">Backup Neural Core</div>
+                            <div class="text-[11px] text-slate-300">Download JSON memory file</div>
+                        </div>
+                        <i class="fa-solid fa-download text-hud-cyan"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Native Android Architecture Transparency Box -->
+            <div class="hud-card rounded-2xl p-4 border-amber-500/30 bg-amber-950/10">
+                <h3 class="font-hud text-xs font-bold text-amber-400 tracking-wider mb-1.5">
+                    <i class="fa-solid fa-shield-halved mr-1.5"></i>ANDROID BROWSER SANDBOX & NATIVE BRIDGE
+                </h3>
+                <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
+                    <li><strong>Why Background Wake-Word ("Hey REPLAY") Needs Foreground Tab:</strong> Android Chrome restricts web apps from recording microphone audio when the screen is locked or app is minimized. Keep REPLAY open on screen for hands-free listening, or wrap this exact HTML file in a free open-source <strong>Android WebView / Capacitor APK</strong> with a Foreground Service.</li>
+                    <li><strong>Screen Reading & Deep System Toggles:</strong> Browsers cannot read other apps' screens or toggle hardware Wi-Fi/Bluetooth directly for your security. In a native Android wrapper, this connects to Android's <code>AccessibilityService</code> and <code>Settings.Panel</code> APIs.</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- VIEW 3: NEURAL MEMORY BANK -->
+        <section id="view-memory" class="hidden space-y-4 pb-4">
+            <div class="hud-card rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="font-hud text-sm font-bold text-hud-cyan tracking-wider"><i class="fa-solid fa-database mr-2"></i>LOCAL NEURAL MEMORY</h2>
+                        <p class="text-xs text-slate-400">Stored 100% locally on your Android device via LocalStorage.</p>
+                    </div>
+                    <button onclick="clearAllMemories()" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-tech text-xs font-bold uppercase">
+                        Wipe All
+                    </button>
+                </div>
+
+                <!-- Manual Memory Entry -->
+                <form onsubmit="handleAddMemory(event)" class="flex gap-2">
+                    <input id="new-memory-input" type="text" required placeholder="Store a fact or preference (e.g., My name is Arjun)..."
+                        class="flex-1 bg-black/50 border border-hud-cyan/30 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-hud-cyan">
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-hud-cyan text-slate-950 font-tech font-bold text-xs uppercase tracking-wider active:scale-95">
+                        Save
+                    </button>
+                </form>
+
+                <!-- Saved Memories List -->
+                <div id="memory-list" class="space-y-2 max-h-[52vh] overflow-y-auto pt-1">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 4: SYSTEM SETTINGS & SECURITY -->
+        <section id="view-settings" class="hidden space-y-4 pb-4">
+            <div class="hud-card rounded-2xl p-4 space-y-4">
+                <h2 class="font-hud text-sm font-bold text-hud-cyan tracking-wider"><i class="fa-solid fa-gear mr-2"></i>CORE CONFIGURATION</h2>
+
+                <!-- User Name / Honorific -->
+                <div>
+                    <label class="block font-tech text-xs uppercase tracking-wider text-cyan-200 mb-1">How REPLAY Addresses You</label>
+                    <input id="setting-username" type="text" onchange="saveSettings()" placeholder="e.g., Sir, Boss, Commander, or your name"
+                        class="w-full bg-black/50 border border-hud-cyan/30 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-hud-cyan">
+                </div>
+
+                <!-- Personality Matrix -->
+                <div>
+                    <label class="block font-tech text-xs uppercase tracking-wider text-cyan-200 mb-1">AI Personality Matrix</label>
+                    <select id="setting-personality" onchange="saveSettings()"
+                        class="w-full bg-[#040d1a] border border-hud-cyan/30 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-hud-cyan">
+                        <option value="jarvis">Tactical JARVIS (Calm, witty, hyper-efficient, respectful)</option>
+                        <option value="mentor">Patient Tutor (Explains complex topics simply step-by-step)</option>
+                        <option value="executive">Executive Brief (Ultra-concise, bullet-pointed, direct)</option>
+                        <option value="friendly">Friendly Companion (Warm, encouraging, conversational)</option>
+                    </select>
+                </div>
+
+                <!-- Voice Selection -->
+                <div>
+                    <label class="block font-tech text-xs uppercase tracking-wider text-cyan-200 mb-1">Synthesized Voice Profile (Android TTS)</label>
+                    <select id="setting-voice" onchange="saveSettings()"
+                        class="w-full bg-[#040d1a] border border-hud-cyan/30 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-hud-cyan">
+                        <option value="auto">Auto-Select Deep Professional Male Voice</option>
+                    </select>
+                    <div class="flex items-center justify-between mt-2">
+                        <span class="text-xs text-slate-400">Auto-Speak Responses</span>
+                        <input id="setting-autospeak" type="checkbox" checked onchange="saveSettings()" class="w-5 h-5 accent-hud-cyan rounded">
+                    </div>
+                </div>
+
+                <!-- Primary Language -->
+                <div>
+                    <label class="block font-tech text-xs uppercase tracking-wider text-cyan-200 mb-1">Primary Speech Recognition Language</label>
+                    <select id="setting-language" onchange="saveSettings()"
+                        class="w-full bg-[#040d1a] border border-hud-cyan/30 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-hud-cyan">
+                        <option value="en-IN">English (India) + Hindi Auto-Understanding</option>
+                        <option value="hi-IN">हिन्दी (Hindi Primary) + English Support</option>
+                        <option value="en-US">English (US / International)</option>
+                    </select>
+                </div>
+
+                <!-- Optional Custom Gemini API Key (For running outside Canvas on standalone Android) -->
+                <div class="pt-3 border-t border-hud-cyan/15">
+                    <label class="block font-tech text-xs uppercase tracking-wider text-amber-300 mb-1">
+                        Optional Free Gemini API Key (For Standalone APK/Browser)
+                    </label>
+                    <p class="text-[11px] text-slate-400 mb-2">
+                        Leave blank inside this environment (auto-authenticated). If you save this file onto your Android phone later, paste a free key from Google AI Studio here—stored only in your local browser.
+                    </p>
+                    <input id="setting-apikey" type="password" onchange="saveSettings()" placeholder="AIzaSy... (Optional)"
+                        class="w-full bg-black/50 border border-hud-cyan/30 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-hud-cyan">
+                </div>
+            </div>
+
+            <!-- Privacy & Data Transparency Card -->
+            <div class="hud-card rounded-2xl p-4 space-y-2">
+                <h3 class="font-hud text-xs font-bold text-emerald-400 tracking-wider"><i class="fa-solid fa-lock mr-1.5"></i>PRIVACY & TELEMETRY DISCLOSURE</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    <strong>Offline Capabilities:</strong> UI rendering, memory storage, local reminders, and Android Intent app launchers work offline.<br>
+                    <strong>Internet Required:</strong> Natural language AI reasoning, live Google Search grounding, and cloud speech recognition require an active internet connection. No analytics or tracking scripts are used.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <!-- BOTTOM NAVIGATION DOCK (MOBILE-FIRST THUMB ZONE) -->
+    <nav class="fixed bottom-0 inset-x-0 z-30 hud-card border-b-0 border-x-0 px-2 py-2">
+        <div class="max-w-2xl mx-auto grid grid-cols-4 gap-1">
+            <button onclick="switchTab('core')" id="nav-core" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-hud-cyan bg-hud-cyan/15 border border-hud-cyan/30 transition">
+                <i class="fa-solid fa-atom text-base"></i>
+                <span class="font-tech text-[11px] font-bold tracking-wider mt-0.5">CORE</span>
+            </button>
+
+            <button onclick="switchTab('android')" id="nav-android" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+                <i class="fa-brands fa-android text-base"></i>
+                <span class="font-tech text-[11px] font-bold tracking-wider mt-0.5">ANDROID</span>
+            </button>
+
+            <button onclick="switchTab('memory')" id="nav-memory" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-brain text-base"></i>
+                <span class="font-tech text-[11px] font-bold tracking-wider mt-0.5">MEMORY</span>
+            </button>
+
+            <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-sliders text-base"></i>
+                <span class="font-tech text-[11px] font-bold tracking-wider mt-0.5">SYSTEM</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- CUSTOM CONFIRMATION & NOTIFICATION MODAL (NO NATIVE ALERT/CONFIRM) -->
+    <div id="hud-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="hud-card border-hud-cyan/50 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl shadow-hud-cyan/20">
+            <div class="flex items-center space-x-2.5 text-hud-cyan">
+                <i id="modal-icon" class="fa-solid fa-shield-halved text-xl"></i>
+                <h3 id="modal-title" class="font-hud text-sm font-bold tracking-wider uppercase">AUTHORIZATION REQUIRED</h3>
+            </div>
+            <p id="modal-body" class="text-xs text-slate-200 leading-relaxed"></p>
+            <div id="modal-actions" class="flex justify-end space-x-2.5 pt-2">
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-tech text-xs font-bold uppercase tracking-wider">Cancel</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl bg-hud-cyan text-slate-950 font-tech text-xs font-bold uppercase tracking-wider">Authorize</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * REPLAY AI - CORE ARCHITECTURE
+         * Stage 1-7 Integrated Single-File Tactical Assistant
+         */
+
+        // ==========================================
+        // 1. STATE & LOCAL STORAGE MANAGEMENT
+        // ==========================================
+        const STORAGE_KEYS = {
+            SETTINGS: 'replay_ai_settings_v1',
+            MEMORIES: 'replay_ai_memories_v1',
+            CHAT: 'replay_ai_chat_v1',
+            REMINDERS: 'replay_ai_reminders_v1'
+        };
+
+        let appState = {
+            settings: {
+                username: 'Sir',
+                personality: 'jarvis',
+                voiceURI: 'auto',
+                autoSpeak: true,
+                language: 'en-IN',
+                customApiKey: ''
+            },
+            memories: [],
+            chatHistory: [], // Stores { role: 'user'|'model', text: string, timestamp: string, sources?: array }
+            reminders: [],
+            isListening: false,
+            wakeWordActive: false,
+            isSpeaking: false,
+            isThinking: false
+        };
+
+        // Load saved state safely
+        function loadAppState() {
+            try {
+                const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
+                if (savedSettings) appState.settings = { ...appState.settings, ...savedSettings };
+
+                const savedMemories = JSON.parse(localStorage.getItem(STORAGE_KEYS.MEMORIES));
+                if (Array.isArray(savedMemories)) appState.memories = savedMemories;
+
+                const savedChat = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHAT));
+                if (Array.isArray(savedChat)) appState.chatHistory = savedChat;
+
+                const savedReminders = JSON.parse(localStorage.getItem(STORAGE_KEYS.REMINDERS));
+                if (Array.isArray(savedReminders)) appState.reminders = savedReminders;
+            } catch (err) {
+                console.warn('Memory recovery initialized:', err);
+            }
+        }
+
+        function persistState() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(appState.settings));
+                localStorage.setItem(STORAGE_KEYS.MEMORIES, JSON.stringify(appState.memories));
+                // Keep last 30 messages to save mobile memory
+                localStorage.setItem(STORAGE_KEYS.CHAT, JSON.stringify(appState.chatHistory.slice(-30)));
+                localStorage.setItem(STORAGE_KEYS.REMINDERS, JSON.stringify(appState.reminders));
+                updateMemoryBadge();
+            } catch (e) {
+                console.warn('Storage quota warning:', e);
+            }
+        }
+
+        // ==========================================
+        // 2. UI NAVIGATION & TELEMETRY
+        // ==========================================
+        function switchTab(tabName) {
+            ['core', 'android', 'memory', 'settings'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const navBtn = document.getElementById(`nav-${t}`);
+                navBtn.classList.remove('text-hud-cyan', 'bg-hud-cyan/15', 'border', 'border-hud-cyan/30');
+                navBtn.classList.add('text-slate-400');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.classList.add('text-hud-cyan', 'bg-hud-cyan/15', 'border', 'border-hud-cyan/30');
+
+            if (tabName === 'memory') renderMemories();
+            if (tabName === 'android') renderReminders();
+        }
+
+        function updateCoreVisualState(state) {
+            const coreBtn = document.getElementById('core-trigger-btn');
+            const stateLabel = document.getElementById('core-state-label');
+            const sysText = document.getElementById('system-status-text');
+
+            coreBtn.classList.remove('arc-core-listening', 'arc-core-speaking', 'arc-core-thinking');
+
+            if (state === 'listening') {
+                coreBtn.classList.add('arc-core-listening');
+                stateLabel.textContent = 'LISTENING...';
+                sysText.textContent = 'AUDIO INPUT ACTIVE // LISTENING';
+            } else if (state === 'thinking') {
+                coreBtn.classList.add('arc-core-thinking');
+                stateLabel.textContent = 'PROCESSING';
+                sysText.textContent = 'NEURAL CORE // ANALYZING QUERY';
+            } else if (state === 'speaking') {
+                coreBtn.classList.add('arc-core-speaking');
+                stateLabel.textContent = 'SPEAKING';
+                sysText.textContent = 'VOICE SYNTHESIS // TRANSMITTING';
+            } else {
+                stateLabel.textContent = appState.wakeWordActive ? 'WAKE READY' : 'TAP TO SPEAK';
+                sysText.textContent = appState.wakeWordActive ? 'PASSIVE SCAN // "HEY REPLAY"' : 'CORE ONLINE // STANDBY';
+            }
+        }
+
+        function updateNetworkStatus() {
+            const badge = document.getElementById('net-badge');
+            const text = document.getElementById('net-text');
+            if (navigator.onLine) {
+                badge.className = 'px-2 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 flex items-center space-x-1';
+                text.textContent = 'ONLINE';
+            } else {
+                badge.className = 'px-2 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 flex items-center space-x-1';
+                text.textContent = 'OFFLINE';
+            }
+        }
+
+        function updateMemoryBadge() {
+            document.getElementById('mem-count-badge').textContent = `${appState.memories.length} MEM`;
+        }
+
+        function showModal(title, body, onConfirm, isInfoOnly = false) {
+            const modal = document.getElementById('hud-modal');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = body;
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+
+            if (isInfoOnly) {
+                confirmBtn.classList.add('hidden');
+            } else {
+                confirmBtn.classList.remove('hidden');
+                confirmBtn.onclick = () => {
+                    closeModal();
+                    if (onConfirm) onConfirm();
+                };
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('hud-modal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 3. ANIMATED WAVEFORM VISUALIZER (CANVAS)
+        // ==========================================
+        const waveCanvas = document.getElementById('waveform-canvas');
+        const waveCtx = waveCanvas.getContext('2d');
+        let wavePhase = 0;
+
+        function resizeWaveCanvas() {
+            const rect = waveCanvas.getBoundingClientRect();
+            waveCanvas.width = rect.width * (window.devicePixelRatio || 1);
+            waveCanvas.height = rect.height * (window.devicePixelRatio || 1);
+        }
+
+        function animateWaveform() {
+            const w = waveCanvas.width;
+            const h = waveCanvas.height;
+            waveCtx.clearRect(0, 0, w, h);
+
+            const isActive = appState.isListening || appState.isSpeaking;
+            const isThinking = appState.isThinking;
+            const amplitude = isActive ? h * 0.36 : (isThinking ? h * 0.22 : h * 0.08);
+            const speed = isActive ? 0.16 : (isThinking ? 0.25 : 0.04);
+            const strokeColor = isThinking ? '#ffaa00' : (appState.isListening ? '#ffffff' : '#00f0ff');
+
+            wavePhase += speed;
+
+            // Draw 2 harmonic waves
+            for (let wave = 0; wave < 2; wave++) {
+                waveCtx.beginPath();
+                waveCtx.lineWidth = wave === 0 ? 2.5 : 1.2;
+                waveCtx.strokeStyle = wave === 0 ? strokeColor : 'rgba(0, 119, 255, 0.7)';
+
+                for (let x = 0; x <= w; x += 3) {
+                    const normalizedX = (x / w) * Math.PI * 2;
+                    // Taper edges smoothly
+                    const envelope = Math.sin((x / w) * Math.PI);
+                    const y = (h / 2) + Math.sin(normalizedX * (2 + wave) + wavePhase + wave) * amplitude * envelope;
+                    if (x === 0) waveCtx.moveTo(x, y);
+                    else waveCtx.lineTo(x, y);
+                }
+                waveCtx.stroke();
+            }
+
+            requestAnimationFrame(animateWaveform);
+        }
+
+        // ==========================================
+        // 4. SPEECH RECOGNITION & WAKE-WORD ENGINE
+        // ==========================================
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+
+        function initSpeechRecognition() {
+            if (!SpeechRecognition) {
+                document.getElementById('live-transcript-preview').textContent = 'Voice input not supported in this browser. Use text input below.';
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            recognition.lang = appState.settings.language || 'en-IN';
+
+            recognition.onstart = () => {
+                appState.isListening = true;
+                updateCoreVisualState('listening');
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+
+                const previewEl = document.getElementById('live-transcript-preview');
+                if (interimTranscript) {
+                    previewEl.textContent = `"${interimTranscript}"`;
+                }
+
+                if (finalTranscript) {
+                    const cleanText = finalTranscript.trim();
+                    previewEl.textContent = `"${cleanText}"`;
+                    handleVoiceCommand(cleanText);
+                }
+            };
+
+            recognition.onerror = (event) => {
+                appState.isListening = false;
+                if (event.error !== 'no-speech' && event.error !== 'aborted') {
+                    document.getElementById('live-transcript-preview').textContent = `Mic status: ${event.error}. Tap core to retry.`;
+                }
+                updateCoreVisualState('idle');
+            };
+
+            recognition.onend = () => {
+                appState.isListening = false;
+                if (!appState.isThinking && !appState.isSpeaking) {
+                    updateCoreVisualState('idle');
+                }
+                // If Wake-Word mode is active and AI is not currently speaking/thinking, restart passive listening
+                if (appState.wakeWordActive && !appState.isSpeaking && !appState.isThinking) {
+                    setTimeout(() => {
+                        if (appState.wakeWordActive && !appState.isListening && !appState.isSpeaking) {
+                            try { recognition.start(); } catch (e) {}
+                        }
+                    }, 400);
+                }
+            };
+        }
+
+        function toggleVoiceRecognition() {
+            if (!recognition) {
+                showModal('Microphone Unavailable', 'Your current browser does not expose the Web Speech API. Please open REPLAY in Google Chrome on Android.', null, true);
+                return;
+            }
+
+            // Interrupt AI speech if user taps core while REPLAY is talking
+            if (appState.isSpeaking) {
+                stopSpeaking();
+            }
+
+            if (appState.isListening) {
+                recognition.stop();
+            } else {
+                recognition.lang = appState.settings.language;
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.warn('Recognition restart handled:', e);
+                }
+            }
+        }
+
+        function toggleWakeWordMode() {
+            appState.wakeWordActive = !appState.wakeWordActive;
+            const pill = document.getElementById('wake-toggle-pill');
+            const dot = document.getElementById('wake-indicator-dot');
+
+            if (appState.wakeWordActive) {
+                pill.textContent = 'Wake: ON';
+                pill.classList.add('bg-hud-cyan', 'text-slate-950');
+                dot.className = 'w-2 h-2 rounded-full bg-hud-cyan animate-ping flex-shrink-0';
+                document.getElementById('live-transcript-preview').textContent = 'Listening for "Hey REPLAY"...';
+                if (recognition && !appState.isListening) {
+                    try { recognition.start(); } catch (e) {}
+                }
+            } else {
+                pill.textContent = 'Wake: OFF';
+                pill.classList.remove('bg-hud-cyan', 'text-slate-950');
+                dot.className = 'w-2 h-2 rounded-full bg-slate-500 flex-shrink-0';
+                document.getElementById('live-transcript-preview').textContent = 'Say "Hey REPLAY" or tap the core to speak...';
+                if (recognition && appState.isListening) {
+                    recognition.stop();
+                }
+            }
+            updateCoreVisualState('idle');
+        }
+
+        function handleVoiceCommand(transcript) {
+            // If wake-word mode is enabled, check if user said "Hey Replay" or "Replay"
+            if (appState.wakeWordActive) {
+                const lower = transcript.toLowerCase();
+                const wakeTriggers = ['hey replay', 'hi replay', 'hello replay', 'ok replay', 'replay'];
+                const matchedTrigger = wakeTriggers.find(t => lower.includes(t));
+
+                if (!matchedTrigger) {
+                    // Ignore background chatter that doesn't address REPLAY
+                    return;
+                }
+
+                // Strip the wake phrase to extract the actual command
+                const idx = lower.indexOf(matchedTrigger);
+                const commandAfterWake = transcript.slice(idx + matchedTrigger.length).replace(/^[,.\s]+/, '').trim();
+
+                if (!commandAfterWake) {
+                    const greeting = `At your service, ${appState.settings.username}. How may I assist?`;
+                    appendMessage('model', greeting);
+                    speakText(greeting);
+                    return;
+                }
+                processUserMessage(commandAfterWake);
+            } else {
+                // Manual tap mode: process everything spoken directly
+                processUserMessage(transcript);
+            }
+        }
+
+        // ==========================================
+        // 5. TEXT-TO-SPEECH (DEEP PROFESSIONAL VOICE)
+        // ==========================================
+        let availableVoices = [];
+
+        function populateVoices() {
+            if (!('speechSynthesis' in window)) return;
+            availableVoices = window.speechSynthesis.getVoices();
+            const voiceSelect = document.getElementById('setting-voice');
+            const currentVal = appState.settings.voiceURI;
+
+            voiceSelect.innerHTML = '<option value="auto">Auto-Select Deep Professional Male Voice</option>';
+            availableVoices.forEach(voice => {
+                if (voice.lang.includes('en') || voice.lang.includes('hi')) {
+                    const opt = document.createElement('option');
+                    opt.value = voice.voiceURI;
+                    opt.textContent = `${voice.name} (${voice.lang})`;
+                    voiceSelect.appendChild(opt);
+                }
+            });
+            voiceSelect.value = currentVal;
+        }
+
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = populateVoices;
+        }
+
+        function speakText(rawText) {
+            if (!appState.settings.autoSpeak || !('speechSynthesis' in window)) return;
+
+            window.speechSynthesis.cancel();
+
+            // Clean markdown symbols so TTS reads smoothly
+            const cleanSpeech = rawText
+                .replace(/[*#_`~]/g, '')
+                .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+                .replace(/\n+/g, '. ');
+
+            const utterance = new SpeechSynthesisUtterance(cleanSpeech);
+
+            // Detect if response contains Hindi Devanagari script
+            const hasHindi = /[\u0900-\u097F]/.test(cleanSpeech);
+
+            if (appState.settings.voiceURI !== 'auto') {
+                const chosen = availableVoices.find(v => v.voiceURI === appState.settings.voiceURI);
+                if (chosen) utterance.voice = chosen;
+            } else {
+                // Prioritize deep/male British or Indian English voices for JARVIS feel
+                const targetLang = hasHindi ? 'hi' : 'en';
+                const langVoices = availableVoices.filter(v => v.lang.toLowerCase().startsWith(targetLang));
+                const preferredVoice =
+                    langVoices.find(v => /daniel|arthur|male|uk|gb|rishi|hemant|google uk english male/i.test(v.name)) ||
+                    langVoices[0];
+                if (preferredVoice) utterance.voice = preferredVoice;
+            }
+
+            // Slightly deeper pitch and calm cadence for JARVIS persona
+            utterance.pitch = hasHindi ? 1.0 : 0.88;
+            utterance.rate = 1.02;
+
+            utterance.onstart = () => {
+                appState.isSpeaking = true;
+                updateCoreVisualState('speaking');
+                document.getElementById('mute-speech-btn').classList.remove('hidden');
+            };
+
+            utterance.onend = () => {
+                appState.isSpeaking = false;
+                document.getElementById('mute-speech-btn').classList.add('hidden');
+                updateCoreVisualState('idle');
+                if (appState.wakeWordActive && recognition && !appState.isListening) {
+                    try { recognition.start(); } catch (e) {}
+                }
+            };
+
+            utterance.onerror = () => {
+                appState.isSpeaking = false;
+                document.getElementById('mute-speech-btn').classList.add('hidden');
+                updateCoreVisualState('idle');
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function stopSpeaking() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            appState.isSpeaking = false;
+            document.getElementById('mute-speech-btn').classList.add('hidden');
+            updateCoreVisualState('idle');
+        }
+
+        // ==========================================
+        // 6. AI BRAIN (GEMINI API + SEARCH GROUNDING)
+        // ==========================================
+        async function queryGeminiBrain(userPrompt) {
+            const apiKey = appState.settings.customApiKey.trim() || "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const personalityPrompts = {
+                jarvis: "You are REPLAY, an advanced tactical personal AI assistant inspired by Iron Man's JARVIS. You are calm, composed, hyper-intelligent, subtly witty, and deeply respectful.",
+                mentor: "You are REPLAY, a patient and brilliant AI mentor. Break down complicated topics into crystal-clear, easy-to-understand explanations with relatable examples.",
+                executive: "You are REPLAY, an executive tactical AI. Keep every response concise, structured with bullet points, and directly actionable.",
+                friendly: "You are REPLAY, a warm, supportive, and intelligent personal companion."
+            };
+
+            const memoryContext = appState.memories.length > 0
+                ? `\nSAVED USER MEMORIES & PREFERENCES:\n${appState.memories.map(m => `- ${m.text}`).join('\n')}`
+                : "\nNo saved user memories yet.";
+
+            const systemInstructionText = `
+${personalityPrompts[appState.settings.personality] || personalityPrompts.jarvis}
+Address the user respectfully as "${appState.settings.username}".
+Current Date & Time: ${new Date().toLocaleString('en-IN', { timeZoneName: 'short' })}.
+Device Context: Running on the user's Android smartphone.
+Language Rules: Support both English and Hindi (Devanagari or Hinglish) seamlessly. Reply in the language the user uses, or both if requested.
+${memoryContext}
+
+SPECIAL CAPABILITIES & COMMAND TAGS:
+1. If the user asks you to remember, save, or note a personal fact or preference, include this exact tag at the very end of your response: [[SAVE_MEMORY: concise fact to remember]]
+2. If the user asks to open an Android app (YouTube, WhatsApp, Maps, Dialer, Settings, Spotify, Gmail), confirm politely and include one of these tags at the end:
+   - [[ANDROID_ACTION: youtube]]
+   - [[ANDROID_ACTION: whatsapp]]
+   - [[ANDROID_ACTION: maps]]
+   - [[ANDROID_ACTION: dialer]]
+   - [[ANDROID_ACTION: settings]]
+Keep responses well-formatted, concise enough to be spoken comfortably aloud, and accurate using Google Search when current facts are needed.
+            `.trim();
+
+            // Build conversational context (last 8 turns)
+            const recentTurns = appState.chatHistory.slice(-8).map(msg => ({
+                role: msg.role === 'user' ? 'user' : 'model',
+                parts: [{ text: msg.text }]
+            }));
+            recentTurns.push({
+                role: 'user',
+                parts: [{ text: userPrompt }]
+            });
+
+            const payload = {
+                contents: recentTurns,
+                tools: [{ google_search: {} }],
+                systemInstruction: {
+                    parts: [{ text: systemInstructionText }]
+                }
+            };
+
+            // Exponential backoff retry logic
+            const delays = [1000, 2000, 4000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const candidate = result.candidates?.[0];
+                    const rawReply = candidate?.content?.parts?.[0]?.text;
+
+                    if (!rawReply) {
+                        throw new Error('Empty neural response');
+                    }
+
+                    // Extract grounding search sources if available
+                    let sources = [];
+                    const attributions = candidate?.groundingMetadata?.groundingAttributions;
+                    if (Array.isArray(attributions)) {
+                        sources = attributions
+                            .map(a => ({ uri: a.web?.uri, title: a.web?.title }))
+                            .filter(s => s.uri && s.title);
+                    }
+
+                    return { text: rawReply, sources };
+                } catch (err) {
+                    if (attempt === delays.length) throw err;
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+        }
+
+        async function processUserMessage(text) {
+            if (!text.trim() || appState.isThinking) return;
+
+            stopSpeaking();
+            appendMessage('user', text);
+            appState.chatHistory.push({ role: 'user', text, timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+            persistState();
+
+            // Offline fallback check
+            if (!navigator.onLine) {
+                const offlineReply = `I am currently offline, ${appState.settings.username}. Internet access is required for neural reasoning and web search, though your local memories and Android app launchers remain operational.`;
+                appendMessage('model', offlineReply);
+                speakText(offlineReply);
+                return;
+            }
+
+            appState.isThinking = true;
+            updateCoreVisualState('thinking');
+
+            try {
+                const { text: rawResponse, sources } = await queryGeminiBrain(text);
+                let cleanResponse = rawResponse;
+
+                // Parse automatic memory saving tag
+                const memMatch = cleanResponse.match(/\[\[SAVE_MEMORY:\s*(.+?)\]\]/i);
+                if (memMatch && memMatch[1]) {
+                    saveMemoryItem(memMatch[1].trim());
+                    cleanResponse = cleanResponse.replace(memMatch[0], '').trim();
+                }
+
+                // Parse Android action trigger tag
+                const actionMatch = cleanResponse.match(/\[\[ANDROID_ACTION:\s*(.+?)\]\]/i);
+                let triggeredAction = null;
+                if (actionMatch && actionMatch[1]) {
+                    triggeredAction = actionMatch[1].trim().toLowerCase();
+                    cleanResponse = cleanResponse.replace(actionMatch[0], '').trim();
+                }
+
+                appState.isThinking = false;
+                updateCoreVisualState('idle');
+
+                appendMessage('model', cleanResponse, sources);
+                appState.chatHistory.push({
+                    role: 'model',
+                    text: cleanResponse,
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    sources
+                });
+                persistState();
+
+                speakText(cleanResponse);
+
+                if (triggeredAction) {
+                    handleAutomatedAndroidIntent(triggeredAction);
+                }
+
+            } catch (error) {
+                appState.isThinking = false;
+                updateCoreVisualState('idle');
+                const errMsg = `Apologies, ${appState.settings.username}. I encountered a neural link interruption (${error.message}). If you are running this file standalone outside the workspace, please add a free Gemini API key in System Settings.`;
+                appendMessage('model', errMsg);
+                speakText(errMsg);
+            }
+        }
+
+        // ==========================================
+        // 7. CHAT UI RENDERING
+        // ==========================================
+        function appendMessage(role, text, sources = []) {
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            if (role === 'user') {
+                wrapper.className = 'flex flex-col items-end';
+                wrapper.innerHTML = `
+                    <div class="max-w-[85%] rounded-2xl rounded-tr-sm px-3.5 py-2.5 bg-hud-blue/25 border border-hud-cyan/35 text-white text-xs sm:text-sm shadow">
+                        ${escapeHTML(text)}
+                    </div>
+                    <span class="text-[10px] font-tech text-slate-400 mt-0.5 pr-1">YOU // ${timeStr}</span>
+                `;
+            } else {
+                const parsedHtml = typeof marked !== 'undefined' ? marked.parse(text) : escapeHTML(text);
+                let sourcesHtml = '';
+                if (sources && sources.length > 0) {
+                    const uniqueSources = sources.slice(0, 3);
+                    sourcesHtml = `
+                        <div class="mt-2 pt-1.5 border-t border-hud-cyan/15 flex flex-wrap gap-1.5">
+                            ${uniqueSources.map(s => `
+                                <a href="${s.uri}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2 py-0.5 rounded bg-hud-cyan/10 border border-hud-cyan/25 text-[10px] font-tech text-hud-cyan hover:bg-hud-cyan/20 truncate max-w-[180px]">
+                                    <i class="fa-solid fa-link mr-1 text-[9px]"></i>${escapeHTML(s.title)}
+                                </a>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+
+                wrapper.className = 'flex flex-col items-start';
+                wrapper.innerHTML = `
+                    <div class="max-w-[90%] rounded-2xl rounded-tl-sm px-3.5 py-2.5 bg-[#08192e]/90 border border-hud-cyan/25 text-slate-100 text-xs sm:text-sm prose-hud shadow">
+                        ${parsedHtml}
+                        ${sourcesHtml}
+                    </div>
+                    <div class="flex items-center space-x-2 mt-0.5 pl-1">
+                        <span class="text-[10px] font-tech text-hud-cyan/80">REPLAY // ${timeStr}</span>
+                        <button onclick="speakText(this.dataset.speech)" data-speech="${escapeAttr(text)}" class="text-[10px] text-slate-400 hover:text-hud-cyan" title="Read Aloud">
+                            <i class="fa-solid fa-volume-high"></i>
+                        </button>
+                    </div>
+                `;
+            }
+
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function handleTextSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const val = input.value.trim();
+            if (!val) return;
+            input.value = '';
+            processUserMessage(val);
+        }
+
+        function quickPrompt(promptText) {
+            processUserMessage(promptText);
+        }
+
+        function clearChatHistory() {
+            showModal('Purge Dialogue Log', 'Clear current conversation history from screen and local storage?', () => {
+                appState.chatHistory = [];
+                persistState();
+                document.getElementById('chat-messages').innerHTML = '';
+                const resetMsg = `Dialogue buffer cleared, ${appState.settings.username}. Standing by.`;
+                appendMessage('model', resetMsg);
+            });
+        }
+
+        // ==========================================
+        // 8. MEMORY SYSTEM FUNCTIONS
+        // ==========================================
+        function saveMemoryItem(factText) {
+            if (!factText) return;
+            // Avoid exact duplicates
+            if (appState.memories.some(m => m.text.toLowerCase() === factText.toLowerCase())) return;
+
+            appState.memories.unshift({
+                id: Date.now(),
+                text: factText,
+                date: new Date().toLocaleDateString()
+            });
+            persistState();
+            renderMemories();
+        }
+
+        function handleAddMemory(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-memory-input');
+            const val = input.value.trim();
+            if (!val) return;
+            saveMemoryItem(val);
+            input.value = '';
+        }
+
+        function deleteMemory(id) {
+            appState.memories = appState.memories.filter(m => m.id !== id);
+            persistState();
+            renderMemories();
+        }
+
+        function clearAllMemories() {
+            showModal('Wipe Neural Memory', 'Are you sure you want to permanently delete all saved preferences and facts?', () => {
+                appState.memories = [];
+                persistState();
+                renderMemories();
+            });
+        }
+
+        function renderMemories() {
+            const list = document.getElementById('memory-list');
+            updateMemoryBadge();
+
+            if (appState.memories.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-8 text-xs text-slate-400 border border-dashed border-hud-cyan/20 rounded-xl">
+                        <i class="fa-solid fa-microchip text-xl text-hud-cyan/40 mb-2 block"></i>
+                        No memories stored yet. Tell REPLAY "Remember that..." or add one above.
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = appState.memories.map(m => `
+                <div class="p-3 rounded-xl bg-black/45 border border-hud-cyan/25 flex items-start justify-between gap-2">
+                    <div>
+                        <p class="text-xs text-white leading-relaxed">${escapeHTML(m.text)}</p>
+                        <span class="text-[10px] font-tech text-hud-cyan/70">STORED: ${m.date}</span>
+                    </div>
+                    <button onclick="deleteMemory(${m.id})" class="text-slate-400 hover:text-red-400 p-1.5 transition" title="Delete Memory">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // 9. ANDROID CONTROL & AUTOMATION ENGINE
+        // ==========================================
+        function confirmAndroidAction(actionLabel, intentUri, fallbackUrl) {
+            showModal(
+                'Android Action Authorization',
+                `REPLAY is requesting permission to execute:<br><strong class="text-hud-cyan">${actionLabel}</strong><br><br>Proceed to launch on your Android device?`,
+                () => {
+                    try {
+                        window.location.href = intentUri;
+                        if (fallbackUrl) {
+                            setTimeout(() => {
+                                window.open(fallbackUrl, '_blank', 'noopener');
+                            }, 1200);
+                        }
+                    } catch (e) {
+                        if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener');
+                    }
+                }
+            );
+        }
+
+        function handleAutomatedAndroidIntent(appKey) {
+            const map = {
+                youtube: ['Open YouTube App', 'intent://www.youtube.com/#Intent;package=com.google.android.youtube;scheme=https;end', 'https://www.youtube.com'],
+                whatsapp: ['Open WhatsApp', 'intent://send/#Intent;package=com.whatsapp;scheme=whatsapp;end', 'https://web.whatsapp.com'],
+                maps: ['Open Google Maps', 'intent://maps.google.com/#Intent;package=com.google.android.apps.maps;scheme=https;end', 'https://maps.google.com'],
+                dialer: ['Open Phone Dialer', 'tel:', 'tel:'],
+                settings: ['Open Android System Settings', 'intent://#Intent;action=android.settings.SETTINGS;end', null]
+            };
+            if (map[appKey]) {
+                confirmAndroidAction(...map[appKey]);
+            }
+        }
+
+        // Functional Reminders with Live Clock Watcher
+        function addReminder(e) {
+            e.preventDefault();
+            const textEl = document.getElementById('reminder-text');
+            const timeEl = document.getElementById('reminder-time');
+            if (!textEl.value.trim() || !timeEl.value) return;
+
+            appState.reminders.push({
+                id: Date.now(),
+                text: textEl.value.trim(),
+                time: timeEl.value,
+                triggered: false
+            });
+            textEl.value = '';
+            persistState();
+            renderReminders();
+        }
+
+        function deleteReminder(id) {
+            appState.reminders = appState.reminders.filter(r => r.id !== id);
+            persistState();
+            renderReminders();
+        }
+
+        function renderReminders() {
+            const list = document.getElementById('reminders-list');
+            if (appState.reminders.length === 0) {
+                list.innerHTML = `<p class="text-[11px] text-slate-400 italic">No active reminders scheduled.</p>`;
+                return;
+            }
+            list.innerHTML = appState.reminders.map(r => `
+                <div class="px-3 py-2 rounded-xl bg-black/40 border border-hud-cyan/20 flex items-center justify-between text-xs">
+                    <div class="flex items-center space-x-2">
+                        <span class="px-2 py-0.5 rounded bg-hud-cyan/15 text-hud-cyan font-hud text-[11px]">${r.time}</span>
+                        <span class="text-white">${escapeHTML(r.text)}</span>
+                    </div>
+                    <button onclick="deleteReminder(${r.id})" class="text-slate-400 hover:text-red-400 px-1.5">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // Check reminders every 15 seconds
+        setInterval(() => {
+            const now = new Date();
+            const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            appState.reminders.forEach(rem => {
+                if (rem.time === currentHHMM && !rem.triggered) {
+                    rem.triggered = true;
+                    persistState();
+                    renderReminders();
+                    const alertMsg = `Scheduled reminder for ${appState.settings.username}: ${rem.text}`;
+                    appendMessage('model', `⏰ **REMINDER ALERT:** ${rem.text}`);
+                    speakText(alertMsg);
+                    showModal('Scheduled Reminder', `<strong class="text-hud-cyan text-sm">${escapeHTML(rem.text)}</strong><br>Scheduled for ${rem.time}.`, null, true);
+                }
+            });
+        }, 15000);
+
+        function runMorningBriefing() {
+            switchTab('core');
+            processUserMessage(`Give me a concise tactical briefing for today including current time, weather outlook, and top 3 news headlines in India.`);
+        }
+
+        function exportSessionBackup() {
+            const dataStr = JSON.stringify({
+                exportedAt: new Date().toISOString(),
+                settings: { ...appState.settings, customApiKey: '[REDACTED_FOR_SECURITY]' },
+                memories: appState.memories,
+                reminders: appState.reminders
+            }, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `REPLAY_AI_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // ==========================================
+        // 10. SETTINGS & INITIALIZATION
+        // ==========================================
+        function applySettingsToUI() {
+            document.getElementById('setting-username').value = appState.settings.username;
+            document.getElementById('setting-personality').value = appState.settings.personality;
+            document.getElementById('setting-autospeak').checked = appState.settings.autoSpeak;
+            document.getElementById('setting-language').value = appState.settings.language;
+            document.getElementById('setting-apikey').value = appState.settings.customApiKey;
+
+            const langBtn = document.getElementById('lang-toggle-btn');
+            langBtn.textContent = appState.settings.language.startsWith('hi') ? 'HI / EN' : 'EN / HI';
+        }
+
+        function saveSettings() {
+            appState.settings.username = document.getElementById('setting-username').value.trim() || 'Sir';
+            appState.settings.personality = document.getElementById('setting-personality').value;
+            appState.settings.voiceURI = document.getElementById('setting-voice').value;
+            appState.settings.autoSpeak = document.getElementById('setting-autospeak').checked;
+            appState.settings.language = document.getElementById('setting-language').value;
+            appState.settings.customApiKey = document.getElementById('setting-apikey').value.trim();
+
+            if (recognition) {
+                recognition.lang = appState.settings.language;
+            }
+            applySettingsToUI();
+            persistState();
+        }
+
+        function toggleLanguage() {
+            appState.settings.language = appState.settings.language === 'en-IN' ? 'hi-IN' : 'en-IN';
+            saveSettings();
+            const msg = appState.settings.language === 'hi-IN'
+                ? `प्राथमिक भाषा हिन्दी (Hindi) पर सेट की गई है, ${appState.settings.username}।`
+                : `Primary speech recognition switched to English, ${appState.settings.username}.`;
+            appendMessage('model', msg);
+            speakText(msg);
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function escapeAttr(str) {
+            return str.replace(/"/g, '&quot;').replace(/\n/g, ' ');
+        }
+
+        // Boot Sequence
+        window.addEventListener('load', () => {
+            loadAppState();
+            applySettingsToUI();
+            populateVoices();
+            initSpeechRecognition();
+            updateNetworkStatus();
+            updateMemoryBadge();
+
+            resizeWaveCanvas();
+            animateWaveform();
+
+            // Restore prior chat or display initial JARVIS greeting
+            if (appState.chatHistory.length > 0) {
+                appState.chatHistory.forEach(msg => appendMessage(msg.role, msg.text, msg.sources));
+            } else {
+                const hour = new Date().getHours();
+                const timeGreeting = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
+                const welcomeText = `${timeGreeting}, ${appState.settings.username}. **REPLAY Tactical Core v1.0** is online. All systems nominal. Tap the central core to speak in English or Hindi, or type a command below.`;
+                appendMessage('model', welcomeText);
+            }
+        });
+
+        window.addEventListener('resize', resizeWaveCanvas);
+        window.addEventListener('online', updateNetworkStatus);
+        window.addEventListener('offline', updateNetworkStatus);
+    </script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));
+      }
+    </script>
+</body>
+</html>
